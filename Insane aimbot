@@ -1,5 +1,3 @@
-# Insane-aimbot
-Team check wallcheck bots included aim lock mm2 murder sherrif support etc
 --// NEON CYBER CONTROL CENTER - ELITE EDITION (PS4 KEYBIND + GAME-SPECIFIC FTAP GRAB)
 --// Full replacement LocalScript
 --// Place in StarterPlayer > StarterPlayerScripts
@@ -17,14 +15,14 @@ if not PlayerGui then return end
 local Mouse = LocalPlayer:GetMouse()
 
 local CONFIG = {
-    CLICK_SOUND_ID = "rbxassetid://6895079853",
-    CLICK_SOUND_VOLUME = 0.45,
+	CLICK_SOUND_ID = "rbxassetid://6895079853",
+	CLICK_SOUND_VOLUME = 0.45,
 }
 
 --// CLEAN UP OLD GUI
 local oldGui = PlayerGui:FindFirstChild("NeonCyberControlCenter")
 if oldGui then
-    oldGui:Destroy()
+	oldGui:Destroy()
 end
 
 --// DETECT GAME MODES (MM2 & FTAP)
@@ -32,37 +30,37 @@ local isMM2Game = false
 local isFTAPGame = false
 
 pcall(function()
-    local placeId = game.PlaceId
-    -- Known MM2 Place IDs or name check
-    if placeId == 142823291 or placeId == 66654930 or placeId == 3288497042 then
-        isMM2Game = true
-    -- Known Fling Things and People Place IDs or name check
-    elseif placeId == 5082873139 or placeId == 6431941215 then
-        isFTAPGame = true
-    else
-        local info = MarketplaceService:GetProductInfo(placeId)
-        if info and info.Name then
-            local lowerName = info.Name:lower()
-            if lowerName:find("murder") or lowerName:find("mm2") or lowerName:find("mmv") or lowerName:find("mystery") then
-                isMM2Game = true
-            end
-            if lowerName:find("fling") or lowerName:find("ftap") or lowerName:find("people") then
-                isFTAPGame = true
-            end
-        end
-    end
+	local placeId = game.PlaceId
+	-- Known MM2 Place IDs
+	if placeId == 142823291 or placeId == 66654930 or placeId == 3288497042 then
+		isMM2Game = true
+	-- Known Fling Things and People Place IDs
+	elseif placeId == 6961824067 or placeId == 5082873139 or placeId == 6431941215 then
+		isFTAPGame = true
+	else
+		local info = MarketplaceService:GetProductInfo(placeId)
+		if info and info.Name then
+			local lowerName = info.Name:lower()
+			if lowerName:find("murder") or lowerName:find("mm2") or lowerName:find("mmv") or lowerName:find("mystery") then
+				isMM2Game = true
+			end
+			if lowerName:find("fling") or lowerName:find("ftap") or lowerName:find("people") then
+				isFTAPGame = true
+			end
+		end
+	end
 end)
 
 if not isMM2Game then
-    if workspace:FindFirstChild("GunDrop") or workspace:FindFirstChild("CoinContainer") or workspace:FindFirstChild("Normal") then
-        isMM2Game = true
-    end
+	if workspace:FindFirstChild("GunDrop") or workspace:FindFirstChild("CoinContainer") or workspace:FindFirstChild("Normal") then
+		isMM2Game = true
+	end
 end
 
 if not isFTAPGame then
-    if workspace:FindFirstChild("GrabParts") or workspace:FindFirstChild("Throwables") then
-        isFTAPGame = true
-    end
+	if workspace:FindFirstChild("GrabParts") or workspace:FindFirstChild("Throwables") then
+		isFTAPGame = true
+	end
 end
 
 --// STATE
@@ -91,85 +89,123 @@ local globalConnections = {}
 local rosterButtons = {}
 
 local function getCharacter(target)
-    if not target then return nil end
-    if typeof(target) == "Instance" then
-        if target:IsA("Player") then
-            return target.Character
-        elseif target:IsA("Model") then
-            return target
-        end
-    end
-    return nil
+	if not target then return nil end
+	if typeof(target) == "Instance" then
+		if target:IsA("Player") then
+			return target.Character
+		elseif target:IsA("Model") then
+			return target
+		end
+	end
+	return nil
 end
 
 local function getRoot(target)
-    local character = getCharacter(target)
-    return character and character:FindFirstChild("HumanoidRootPart")
+	local character = getCharacter(target)
+	return character and character:FindFirstChild("HumanoidRootPart")
 end
 
 local function getTargetPart(target)
-    if selectedPart and selectedPart.Parent then
-        return selectedPart
-    end
+	if selectedPart and selectedPart.Parent then
+		return selectedPart
+	end
 
-    local character = getCharacter(target)
-    if character then
-        return character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
-    end
+	local character = getCharacter(target)
+	if character then
+		return character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+	end
 
-    return nil
+	return nil
 end
 
 local function getHumanoid(target)
-    local character = getCharacter(target)
-    return character and character:FindFirstChildOfClass("Humanoid")
+	local character = getCharacter(target)
+	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
 local function getCamera()
-    return workspace.CurrentCamera
+	return workspace.CurrentCamera
+end
+
+--// FTAP GRAB DETECTION
+local function isHoldingFTAPObject()
+	local char = LocalPlayer.Character
+	local grabFolder = workspace:FindFirstChild("GrabParts")
+
+	if grabFolder then
+		for _, desc in ipairs(grabFolder:GetDescendants()) do
+			if desc:IsA("WeldConstraint") or desc:IsA("RigidConstraint") or desc:IsA("RodConstraint") or desc:IsA("RopeConstraint") then
+				local p0, p1 = desc.Part0, desc.Part1
+				if p0 and p1 then
+					if char and (p0:IsDescendantOf(char) or p1:IsDescendantOf(char)) then
+						return true
+					end
+					if p0.Name == "DragPart" or p1.Name == "DragPart" then
+						return true
+					end
+				end
+			elseif desc:IsA("AlignPosition") or desc:IsA("AlignOrientation") then
+				if desc.Attachment1 and desc.Attachment1.Parent then
+					return true
+				end
+			end
+		end
+	end
+
+	if char then
+		for _, desc in ipairs(char:GetDescendants()) do
+			if desc:IsA("Weld") or desc:IsA("WeldConstraint") then
+				if desc.Part1 and not desc.Part1:IsDescendantOf(char) then
+					return true
+				end
+			end
+		end
+	end
+
+	return false
 end
 
 --// MM2 ROLE CHECKERS
 local function hasTool(player, toolNamePattern)
-    local char = getCharacter(player)
-    if char then
-        for _, item in ipairs(char:GetChildren()) do
-            if item:IsA("Tool") and item.Name:lower():find(toolNamePattern) then
-                return true
-            end
-        end
-    end
-    local bp = player:FindFirstChild("Backpack")
-    if bp then
-        for _, item in ipairs(bp:GetChildren()) do
-            if item:IsA("Tool") and item.Name:lower():find(toolNamePattern) then
-                return true
-            end
-        end
-    end
-    return false
+	local char = getCharacter(player)
+	if char then
+		for _, item in ipairs(char:GetChildren()) do
+			if item:IsA("Tool") and item.Name:lower():find(toolNamePattern) then
+				return true
+			end
+		end
+	end
+	local bp = player:FindFirstChild("Backpack")
+	if bp then
+		for _, item in ipairs(bp:GetChildren()) do
+			if item:IsA("Tool") and item.Name:lower():find(toolNamePattern) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function isMurderer(player)
-    if hasTool(player, "knife") or hasTool(player, "blade") or hasTool(player, "dagger") then
-        return true
-    end
-    local char = getCharacter(player)
-    if char and (char:FindFirstChild("Knife") or char:FindFirstChild("MurdererItem")) then
-        return true
-    end
-    return false
+	if hasTool(player, "knife") or hasTool(player, "blade") or hasTool(player, "dagger") then
+		return true
+	end
+	local char = getCharacter(player)
+	if char and (char:FindFirstChild("Knife") or char:FindFirstChild("MurdererItem")) then
+		return true
+	end
+	return false
 end
 
 local function isSheriff(player)
-    if hasTool(player, "gun") or hasTool(player, "revolver") or hasTool(player, "pistol") then
-        return true
-    end
-    local char = getCharacter(player)
-    if char and (char:FindFirstChild("Gun") or char:FindFirstChild("SheriffItem")) then
-        return true
-    end
-    return false
+	if hasTool(player, "gun") or hasTool(player, "revolver") or hasTool(player, "pistol") then
+		return true
+	end
+	local char = getCharacter(player)
+	if char and (char:FindFirstChild("Gun") or char:FindFirstChild("SheriffItem")) then
+		return true
+	end
+	return false
 end
 
 --// RAYCAST PARAMS FOR WALLCHECK
@@ -178,97 +214,97 @@ raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 raycastParams.IgnoreWater = true
 
 local function isVisible(targetPart)
-    if not wallCheckEnabled then return true end
-    local camera = getCamera()
-    if not camera or not targetPart then return false end
+	if not wallCheckEnabled then return true end
+	local camera = getCamera()
+	if not camera or not targetPart then return false end
 
-    local origin = camera.CFrame.Position
-    local direction = targetPart.Position - origin
+	local origin = camera.CFrame.Position
+	local direction = targetPart.Position - origin
 
-    local excludeList = {}
-    if LocalPlayer.Character then
-        table.insert(excludeList, LocalPlayer.Character)
-    end
-    if targetPart.Parent then
-        table.insert(excludeList, targetPart.Parent)
-    end
-    
-    raycastParams.FilterDescendantsInstances = excludeList
+	local excludeList = {}
+	if LocalPlayer.Character then
+		table.insert(excludeList, LocalPlayer.Character)
+	end
+	if targetPart.Parent then
+		table.insert(excludeList, targetPart.Parent)
+	end
 
-    local result = workspace:Raycast(origin, direction, raycastParams)
-    if not result then
-        return true
-    end
+	raycastParams.FilterDescendantsInstances = excludeList
 
-    if result.Instance:IsDescendantOf(targetPart.Parent) then
-        return true
-    end
+	local result = workspace:Raycast(origin, direction, raycastParams)
+	if not result then
+		return true
+	end
 
-    return false
+	if result.Instance:IsDescendantOf(targetPart.Parent) then
+		return true
+	end
+
+	return false
 end
 
 local function matchesFilter(player, teamFilter, roleFilter)
-    if player == LocalPlayer then return false end
-    
-    if roleFilter == "Murderer" and not isMurderer(player) then return false end
-    if roleFilter == "Sheriff" and not isSheriff(player) then return false end
-    if teamFilter and player.Team ~= teamFilter then return false end
+	if player == LocalPlayer then return false end
 
-    local root = getRoot(player)
-    local humanoid = getHumanoid(player)
-    local targetPart = getTargetPart(player)
+	if roleFilter == "Murderer" and not isMurderer(player) then return false end
+	if roleFilter == "Sheriff" and not isSheriff(player) then return false end
+	if teamFilter and player.Team ~= teamFilter then return false end
 
-    if not root or not humanoid or humanoid.Health <= 0 or not targetPart then
-        return false
-    end
+	local root = getRoot(player)
+	local humanoid = getHumanoid(player)
+	local targetPart = getTargetPart(player)
 
-    if wallCheckEnabled and not isVisible(targetPart) then
-        return false
-    end
+	if not root or not humanoid or humanoid.Health <= 0 or not targetPart then
+		return false
+	end
 
-    return true
+	if wallCheckEnabled and not isVisible(targetPart) then
+		return false
+	end
+
+	return true
 end
 
 local function findNearestTarget()
-    local localRoot = getRoot(LocalPlayer)
-    if not localRoot then return nil end
+	local localRoot = getRoot(LocalPlayer)
+	if not localRoot then return nil end
 
-    local nearestTarget = nil
-    local shortestDistance = math.huge
+	local nearestTarget = nil
+	local shortestDistance = math.huge
 
-    for _, player in ipairs(Players:GetPlayers()) do
-        if matchesFilter(player, selectedTeam, selectedRole) then
-            local root = getRoot(player)
-            local distance = (root.Position - localRoot.Position).Magnitude
-            if distance < shortestDistance then
-                shortestDistance = distance
-                nearestTarget = player
-            end
-        end
-    end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if matchesFilter(player, selectedTeam, selectedRole) then
+			local root = getRoot(player)
+			local distance = (root.Position - localRoot.Position).Magnitude
+			if distance < shortestDistance then
+				shortestDistance = distance
+				nearestTarget = player
+			end
+		end
+	end
 
-    if botsEnabled then
-        for _, descendant in ipairs(workspace:GetDescendants()) do
-            if descendant:IsA("Model") and descendant ~= LocalPlayer.Character then
-                if not Players:GetPlayerFromCharacter(descendant) then
-                    local root = descendant:FindFirstChild("HumanoidRootPart")
-                    local humanoid = descendant:FindFirstChildOfClass("Humanoid")
-                    if root and humanoid and humanoid.Health > 0 then
-                        local targetPart = descendant:FindFirstChild("Head") or root
-                        if not wallCheckEnabled or isVisible(targetPart) then
-                            local distance = (root.Position - localRoot.Position).Magnitude
-                            if distance < shortestDistance then
-                                shortestDistance = distance
-                                nearestTarget = descendant
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
+	if botsEnabled then
+		for _, descendant in ipairs(workspace:GetDescendants()) do
+			if descendant:IsA("Model") and descendant ~= LocalPlayer.Character then
+				if not Players:GetPlayerFromCharacter(descendant) then
+					local root = descendant:FindFirstChild("HumanoidRootPart")
+					local humanoid = descendant:FindFirstChildOfClass("Humanoid")
+					if root and humanoid and humanoid.Health > 0 then
+						local targetPart = descendant:FindFirstChild("Head") or root
+						if not wallCheckEnabled or isVisible(targetPart) then
+							local distance = (root.Position - localRoot.Position).Magnitude
+							if distance < shortestDistance then
+								shortestDistance = distance
+								nearestTarget = descendant
+							end
+						end
+					end
+				end
+			end
+		end
+	end
 
-    return nearestTarget
+	return nearestTarget
 end
 
 --// GUI ROOT
@@ -297,12 +333,12 @@ local MURDER_RED = Color3.fromRGB(255, 30, 60)
 local SHERIFF_BLUE = Color3.fromRGB(50, 150, 255)
 
 local function make(className, props, parent)
-    local obj = Instance.new(className)
-    for key, value in pairs(props or {}) do
-        obj[key] = value
-    end
-    obj.Parent = parent
-    return obj
+	local obj = Instance.new(className)
+	for key, value in pairs(props or {}) do
+		obj[key] = value
+	end
+	obj.Parent = parent
+	return obj
 end
 
 --// UI CLICK SOUND
@@ -313,128 +349,128 @@ clickSound.Volume = CONFIG.CLICK_SOUND_VOLUME
 clickSound.Parent = SoundService
 
 local function playClickSound()
-    if destroyed or not clickSound.Parent then return end
-    clickSound:Stop()
-    clickSound.TimePosition = 0
-    clickSound:Play()
+	if destroyed or not clickSound.Parent then return end
+	clickSound:Stop()
+	clickSound.TimePosition = 0
+	clickSound:Play()
 end
 
 local function round(object, radius)
-    make("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, object)
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, object)
 end
 
 local function stroke(object, color, thickness, transparency)
-    return make("UIStroke", {
-        Color = color or CYAN,
-        Thickness = thickness or 1,
-        Transparency = transparency or 0,
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-    }, object)
+	return make("UIStroke", {
+		Color = color or CYAN,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, object)
 end
 
 local function label(parent, text, size, position, textSize, color)
-    return make("TextLabel", {
-        BackgroundTransparency = 1,
-        Text = text,
-        Size = size,
-        Position = position,
-        Font = Enum.Font.Code,
-        TextSize = textSize or 12,
-        TextColor3 = color or WHITE,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-    }, parent)
+	return make("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = text,
+		Size = size,
+		Position = position,
+		Font = Enum.Font.Code,
+		TextSize = textSize or 12,
+		TextColor3 = color or WHITE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, parent)
 end
 
 local function button(parent, text, size, position, color)
-    local b = make("TextButton", {
-        Size = size,
-        Position = position,
-        BackgroundColor3 = PANEL_LIGHT,
-        BorderSizePixel = 0,
-        Text = text,
-        TextColor3 = color or CYAN,
-        TextSize = 12,
-        Font = Enum.Font.Code,
-        AutoButtonColor = false,
-    }, parent)
+	local b = make("TextButton", {
+		Size = size,
+		Position = position,
+		BackgroundColor3 = PANEL_LIGHT,
+		BorderSizePixel = 0,
+		Text = text,
+		TextColor3 = color or CYAN,
+		TextSize = 12,
+		Font = Enum.Font.Code,
+		AutoButtonColor = false,
+	}, parent)
 
-    round(b, 6)
-    stroke(b, color or CYAN, 1, 0.4)
+	round(b, 6)
+	stroke(b, color or CYAN, 1, 0.4)
 
-    b.Activated:Connect(playClickSound)
-    b.MouseEnter:Connect(function() if b.Parent then b.BackgroundColor3 = Color3.fromRGB(22, 45, 75) end end)
-    b.MouseLeave:Connect(function() if b.Parent then b.BackgroundColor3 = PANEL_LIGHT end end)
-    return b
+	b.Activated:Connect(playClickSound)
+	b.MouseEnter:Connect(function() if b.Parent then b.BackgroundColor3 = Color3.fromRGB(22, 45, 75) end end)
+	b.MouseLeave:Connect(function() if b.Parent then b.BackgroundColor3 = PANEL_LIGHT end end)
+	return b
 end
 
 --// DRAG SUPPORT
 local function makeDraggable(object, dragHandle)
-    local handle = dragHandle or object
-    handle.Active = true
+	local handle = dragHandle or object
+	handle.Active = true
 
-    local dragging = false
-    local dragStart = nil
-    local startPosition = nil
+	local dragging = false
+	local dragStart = nil
+	local startPosition = nil
 
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPosition = object.Position
-        end
-    end)
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPosition = object.Position
+		end
+	end)
 
-    local connection = UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
-            object.Position = UDim2.new(
-                startPosition.X.Scale, startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
-            )
-        end
-    end)
-    table.insert(globalConnections, connection)
+	local connection = UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			object.Position = UDim2.new(
+				startPosition.X.Scale, startPosition.X.Offset + delta.X,
+				startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+			)
+		end
+	end)
+	table.insert(globalConnections, connection)
 
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
 end
 
 --// DYNAMIC PANEL SIZING BASED ON FTAP GAME DETECTED
 local panelHeight = isFTAPGame and 550 or 515
 
 local main = make("Frame", {
-    Name = "MainPanel",
-    Size = UDim2.fromOffset(350, panelHeight),
-    Position = UDim2.new(0, 24, 0, 10),
-    BackgroundColor3 = BG,
-    BackgroundTransparency = 0.04,
-    BorderSizePixel = 0,
-    Visible = false,
+	Name = "MainPanel",
+	Size = UDim2.fromOffset(350, panelHeight),
+	Position = UDim2.new(0, 24, 0, 10),
+	BackgroundColor3 = BG,
+	BackgroundTransparency = 0.04,
+	BorderSizePixel = 0,
+	Visible = false,
 }, gui)
 
 round(main, 14)
 stroke(main, CYAN, 1.5, 0.1)
 
 make("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 22, 40)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(3, 6, 12)),
-    }),
-    Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 22, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(3, 6, 12)),
+	}),
+	Rotation = 90,
 }, main)
 
 --// FLOATING CONTROLS (QUICK ACCESS)
 local floating = make("Frame", {
-    Name = "FloatingControls",
-    Size = UDim2.fromOffset(160, 86),
-    Position = UDim2.new(0, 390, 0, 10),
-    BackgroundColor3 = BG,
-    BackgroundTransparency = 0.08,
-    BorderSizePixel = 0,
+	Name = "FloatingControls",
+	Size = UDim2.fromOffset(160, 86),
+	Position = UDim2.new(0, 390, 0, 10),
+	BackgroundColor3 = BG,
+	BackgroundTransparency = 0.08,
+	BorderSizePixel = 0,
 }, gui)
 
 round(floating, 10)
@@ -448,31 +484,31 @@ local openGuiButton = button(floating, "SHOW GUI", UDim2.new(1, -12, 0, 26), UDi
 
 --// HEADER
 local header = make("Frame", {
-    Name = "DragHeader",
-    Size = UDim2.new(1, 0, 0, 45),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
+	Name = "DragHeader",
+	Size = UDim2.new(1, 0, 0, 45),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
 }, main)
 
 round(header, 14)
 
 make("Frame", {
-    Size = UDim2.new(1, 0, 0, 12),
-    Position = UDim2.new(0, 0, 1, -12),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
+	Size = UDim2.new(1, 0, 0, 12),
+	Position = UDim2.new(0, 0, 1, -12),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
 }, header)
 
 local headerGlowLine = make("Frame", {
-    Size = UDim2.new(1, -20, 0, 1),
-    Position = UDim2.new(0, 10, 1, 0),
-    BackgroundColor3 = CYAN,
-    BackgroundTransparency = 0.5,
-    BorderSizePixel = 0,
+	Size = UDim2.new(1, -20, 0, 1),
+	Position = UDim2.new(0, 10, 1, 0),
+	BackgroundColor3 = CYAN,
+	BackgroundTransparency = 0.5,
+	BorderSizePixel = 0,
 }, header)
 
 label(header, "⚡ N E O N  //  E X E C U T E", UDim2.new(1, -92, 1, 0), UDim2.fromOffset(14, 0), 13, CYAN)
-label(header, "SYS.CORE // v5.7", UDim2.new(1, -20, 0, 15), UDim2.fromOffset(15, 27), 9, MUTED)
+label(header, "SYS.CORE // v5.8", UDim2.new(1, -20, 0, 15), UDim2.fromOffset(15, 27), 9, MUTED)
 
 local minimizeButton = button(header, "—", UDim2.fromOffset(28, 26), UDim2.new(1, -70, 0, 9), WHITE)
 local closeButton = button(header, "×", UDim2.fromOffset(26, 26), UDim2.new(1, -36, 0, 9), RED)
@@ -481,20 +517,20 @@ makeDraggable(main, header)
 
 --// STATUS STRIP
 local statusBar = make("Frame", {
-    Size = UDim2.new(1, -24, 0, 28),
-    Position = UDim2.fromOffset(12, 54),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
+	Size = UDim2.new(1, -24, 0, 28),
+	Position = UDim2.fromOffset(12, 54),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
 }, main)
 
 round(statusBar, 6)
 stroke(statusBar, MUTED, 1, 0.8)
 
 local statusDot = make("Frame", {
-    Size = UDim2.fromOffset(7, 7),
-    Position = UDim2.fromOffset(10, 10),
-    BackgroundColor3 = GREEN,
-    BorderSizePixel = 0,
+	Size = UDim2.fromOffset(7, 7),
+	Position = UDim2.fromOffset(10, 10),
+	BackgroundColor3 = GREEN,
+	BorderSizePixel = 0,
 }, statusBar)
 round(statusDot, 7)
 
@@ -504,16 +540,16 @@ local statusText = label(statusBar, "SYSTEM SECURE // ONLINE", UDim2.new(1, -25,
 label(main, "01  //  CURRENT TARGET", UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 88), 10, CYAN)
 
 local selectedDisplay = make("TextLabel", {
-    Size = UDim2.new(1, -24, 0, 32),
-    Position = UDim2.fromOffset(12, 108),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
-    Text = "  NO TARGET LOCKED",
-    TextColor3 = MUTED,
-    TextSize = 11,
-    Font = Enum.Font.Code,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
+	Size = UDim2.new(1, -24, 0, 32),
+	Position = UDim2.fromOffset(12, 108),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
+	Text = "  NO TARGET LOCKED",
+	TextColor3 = MUTED,
+	TextSize = 11,
+	Font = Enum.Font.Code,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 }, main)
 
 round(selectedDisplay, 6)
@@ -526,17 +562,17 @@ local refreshButton = button(main, "↻ SYNC", UDim2.fromOffset(72, 22), UDim2.n
 
 --// SEARCH BAR
 local searchInput = make("TextBox", {
-    Size = UDim2.new(1, -24, 0, 26),
-    Position = UDim2.fromOffset(12, 174),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
-    Text = "",
-    PlaceholderText = "🔍 Search player or team...",
-    TextColor3 = WHITE,
-    PlaceholderColor3 = MUTED,
-    TextSize = 11,
-    Font = Enum.Font.Code,
-    ClearTextOnFocus = false,
+	Size = UDim2.new(1, -24, 0, 26),
+	Position = UDim2.fromOffset(12, 174),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
+	Text = "",
+	PlaceholderText = "🔍 Search player or team...",
+	TextColor3 = WHITE,
+	PlaceholderColor3 = MUTED,
+	TextSize = 11,
+	Font = Enum.Font.Code,
+	ClearTextOnFocus = false,
 }, main)
 
 round(searchInput, 6)
@@ -550,8 +586,8 @@ local grabToggleButton = nil
 local currentYPos = 234
 
 if isFTAPGame then
-    grabToggleButton = button(main, "✋ GRAB TOGGLE: ON", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, currentYPos), GREEN)
-    currentYPos = currentYPos + 30
+	grabToggleButton = button(main, "✋ GRAB TOGGLE: ON", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, currentYPos), GREEN)
+	currentYPos = currentYPos + 30
 end
 
 --// WALLCHECK TOGGLE BUTTON
@@ -565,15 +601,15 @@ currentYPos = currentYPos + 30
 --// ROSTER SCROLLING FRAME (DYNAMIC Y-POSITION & HEIGHT)
 local rosterHeight = isFTAPGame and 55 or 85
 local roster = make("ScrollingFrame", {
-    Name = "PlayerRoster",
-    Size = UDim2.new(1, -24, 0, rosterHeight),
-    Position = UDim2.fromOffset(12, currentYPos),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = CYAN,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Name = "PlayerRoster",
+	Size = UDim2.new(1, -24, 0, rosterHeight),
+	Position = UDim2.fromOffset(12, currentYPos),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = CYAN,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 }, main)
 
 currentYPos = currentYPos + rosterHeight + 8
@@ -588,16 +624,16 @@ make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
 local camButton = button(main, "◎  AIMBOT (CAM LOCK): OFF", UDim2.new(1, -114, 0, 34), UDim2.fromOffset(12, currentYPos), CYAN)
 
 local keybindInput = make("TextBox", {
-    Size = UDim2.fromOffset(90, 34),
-    Position = UDim2.new(1, -98, 0, currentYPos),
-    BackgroundColor3 = PANEL,
-    BorderSizePixel = 0,
-    Text = "[ KEYBIND ]",
-    TextColor3 = MUTED,
-    TextSize = 10,
-    Font = Enum.Font.Code,
-    ClearTextOnFocus = false,
-    TextEditable = false,
+	Size = UDim2.fromOffset(90, 34),
+	Position = UDim2.new(1, -98, 0, currentYPos),
+	BackgroundColor3 = PANEL,
+	BorderSizePixel = 0,
+	Text = "[ KEYBIND ]",
+	TextColor3 = MUTED,
+	TextSize = 10,
+	Font = Enum.Font.Code,
+	ClearTextOnFocus = false,
+	TextEditable = false,
 }, main)
 round(keybindInput, 6)
 stroke(keybindInput, CYAN, 1, 0.5)
@@ -612,418 +648,418 @@ label(main, "HOTKEY: [ N ] TO TOGGLE PANEL", UDim2.new(1, -24, 0, 17), UDim2.fro
 local refreshRoster
 
 local function clearHighlight()
-    if targetHighlight then
-        targetHighlight:Destroy()
-        targetHighlight = nil
-    end
+	if targetHighlight then
+		targetHighlight:Destroy()
+		targetHighlight = nil
+	end
 end
 
 local function updateHighlight()
-    local adornee = nil
-    local highlightColor = GREEN
+	local adornee = nil
+	local highlightColor = GREEN
 
-    if selectedPart and selectedPart.Parent then
-        adornee = selectedPart
-        highlightColor = GREEN
-    else
-        local targetChar = getCharacter(selectedPlayer)
-        if targetChar then
-            adornee = targetChar
-            if selectedRole == "Murderer" then
-                highlightColor = MURDER_RED
-            elseif selectedRole == "Sheriff" then
-                highlightColor = SHERIFF_BLUE
-            elseif selectedTeam then
-                highlightColor = selectedTeam.TeamColor.Color
-            elseif nearestMode then
-                highlightColor = GOLD
-            else
-                highlightColor = GREEN
-            end
-        end
-    end
+	if selectedPart and selectedPart.Parent then
+		adornee = selectedPart
+		highlightColor = GREEN
+	else
+		local targetChar = getCharacter(selectedPlayer)
+		if targetChar then
+			adornee = targetChar
+			if selectedRole == "Murderer" then
+				highlightColor = MURDER_RED
+			elseif selectedRole == "Sheriff" then
+				highlightColor = SHERIFF_BLUE
+			elseif selectedTeam then
+				highlightColor = selectedTeam.TeamColor.Color
+			elseif nearestMode then
+				highlightColor = GOLD
+			else
+				highlightColor = GREEN
+			end
+		end
+	end
 
-    if not adornee or destroyed then
-        clearHighlight()
-        return
-    end
+	if not adornee or destroyed then
+		clearHighlight()
+		return
+	end
 
-    if targetHighlight and targetHighlight.Adornee == adornee then
-        targetHighlight.FillColor = highlightColor
-        targetHighlight.OutlineColor = highlightColor
-        return
-    end
+	if targetHighlight and targetHighlight.Adornee == adornee then
+		targetHighlight.FillColor = highlightColor
+		targetHighlight.OutlineColor = highlightColor
+		return
+	end
 
-    clearHighlight()
+	clearHighlight()
 
-    targetHighlight = Instance.new("Highlight")
-    targetHighlight.Name = "NeonTargetHighlight"
-    targetHighlight.FillColor = highlightColor
-    targetHighlight.FillTransparency = 0.65
-    targetHighlight.OutlineColor = highlightColor
-    targetHighlight.OutlineTransparency = 0
-    targetHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    targetHighlight.Adornee = adornee
-    targetHighlight.Parent = adornee
+	targetHighlight = Instance.new("Highlight")
+	targetHighlight.Name = "NeonTargetHighlight"
+	targetHighlight.FillColor = highlightColor
+	targetHighlight.FillTransparency = 0.65
+	targetHighlight.OutlineColor = highlightColor
+	targetHighlight.OutlineTransparency = 0
+	targetHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	targetHighlight.Adornee = adornee
+	targetHighlight.Parent = adornee
 end
 
 local function updateSelectPartButton()
-    local btnStroke = selectPartButton:FindFirstChildOfClass("UIStroke")
+	local btnStroke = selectPartButton:FindFirstChildOfClass("UIStroke")
 
-    if partSelectArmed then
-        selectPartButton.Text = "🎯 CLICK ANY PART IN WORLD..."
-        selectPartButton.TextColor3 = GOLD
-        if btnStroke then btnStroke.Color = GOLD end
-    elseif selectedPart and selectedPart.Parent then
-        selectPartButton.Text = "🎯 PART: " .. selectedPart.Name
-        selectPartButton.TextColor3 = GREEN
-        if btnStroke then btnStroke.Color = GREEN end
-    else
-        selectPartButton.Text = "🎯 SELECT PART (CLICK)"
-        selectPartButton.TextColor3 = CYAN
-        if btnStroke then btnStroke.Color = CYAN end
-    end
+	if partSelectArmed then
+		selectPartButton.Text = "🎯 CLICK ANY PART IN WORLD..."
+		selectPartButton.TextColor3 = GOLD
+		if btnStroke then btnStroke.Color = GOLD end
+	elseif selectedPart and selectedPart.Parent then
+		selectPartButton.Text = "🎯 PART: " .. selectedPart.Name
+		selectPartButton.TextColor3 = GREEN
+		if btnStroke then btnStroke.Color = GREEN end
+	else
+		selectPartButton.Text = "🎯 SELECT PART (CLICK)"
+		selectPartButton.TextColor3 = CYAN
+		if btnStroke then btnStroke.Color = CYAN end
+	end
 end
 
 local function updateSelectedDisplay()
-    if selectedPart and selectedPart.Parent then
-        selectedDisplay.Text = "  > [PART] " .. selectedPart.Name
-        selectedDisplay.TextColor3 = GREEN
-    elseif selectedRole then
-        local roleColor = (selectedRole == "Murderer") and MURDER_RED or SHERIFF_BLUE
-        if selectedPlayer and selectedPlayer.Parent == Players then
-            selectedDisplay.Text = "  > [" .. selectedRole:upper() .. "] " .. selectedPlayer.DisplayName
-        else
-            selectedDisplay.Text = "  > [" .. selectedRole:upper() .. "] SCANNING..."
-        end
-        selectedDisplay.TextColor3 = roleColor
-    elseif selectedTeam and selectedTeam.Parent == Teams then
-        local teamColor = selectedTeam.TeamColor.Color
-        if selectedPlayer and selectedPlayer.Parent == Players then
-            selectedDisplay.Text = "  > [" .. selectedTeam.Name:upper() .. "] " .. selectedPlayer.DisplayName
-        else
-            selectedDisplay.Text = "  > [" .. selectedTeam.Name:upper() .. "] SCANNING..."
-        end
-        selectedDisplay.TextColor3 = teamColor
-    elseif typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Player") and selectedPlayer.Parent == Players then
-        local prefix = nearestMode and "  > [NEAREST] " or "  > "
-        selectedDisplay.Text = prefix .. selectedPlayer.DisplayName .. " (@" .. selectedPlayer.Name .. ")"
-        selectedDisplay.TextColor3 = nearestMode and GOLD or GREEN
-    elseif typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Model") and selectedPlayer.Parent then
-        local prefix = nearestMode and "  > [NEAREST BOT] " or "  > [BOT] "
-        selectedDisplay.Text = prefix .. selectedPlayer.Name
-        selectedDisplay.TextColor3 = GOLD
-    else
-        selectedPlayer = nil
-        selectedPart = nil
-        selectedTeam = nil
-        selectedRole = nil
-        nearestMode = false
-        selectedDisplay.Text = "  NO TARGET LOCKED"
-        selectedDisplay.TextColor3 = MUTED
-    end
+	if selectedPart and selectedPart.Parent then
+		selectedDisplay.Text = "  > [PART] " .. selectedPart.Name
+		selectedDisplay.TextColor3 = GREEN
+	elseif selectedRole then
+		local roleColor = (selectedRole == "Murderer") and MURDER_RED or SHERIFF_BLUE
+		if selectedPlayer and selectedPlayer.Parent == Players then
+			selectedDisplay.Text = "  > [" .. selectedRole:upper() .. "] " .. selectedPlayer.DisplayName
+		else
+			selectedDisplay.Text = "  > [" .. selectedRole:upper() .. "] SCANNING..."
+		end
+		selectedDisplay.TextColor3 = roleColor
+	elseif selectedTeam and selectedTeam.Parent == Teams then
+		local teamColor = selectedTeam.TeamColor.Color
+		if selectedPlayer and selectedPlayer.Parent == Players then
+			selectedDisplay.Text = "  > [" .. selectedTeam.Name:upper() .. "] " .. selectedPlayer.DisplayName
+		else
+			selectedDisplay.Text = "  > [" .. selectedTeam.Name:upper() .. "] SCANNING..."
+		end
+		selectedDisplay.TextColor3 = teamColor
+	elseif typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Player") and selectedPlayer.Parent == Players then
+		local prefix = nearestMode and "  > [NEAREST] " or "  > "
+		selectedDisplay.Text = prefix .. selectedPlayer.DisplayName .. " (@" .. selectedPlayer.Name .. ")"
+		selectedDisplay.TextColor3 = nearestMode and GOLD or GREEN
+	elseif typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Model") and selectedPlayer.Parent then
+		local prefix = nearestMode and "  > [NEAREST BOT] " or "  > [BOT] "
+		selectedDisplay.Text = prefix .. selectedPlayer.Name
+		selectedDisplay.TextColor3 = GOLD
+	else
+		selectedPlayer = nil
+		selectedPart = nil
+		selectedTeam = nil
+		selectedRole = nil
+		nearestMode = false
+		selectedDisplay.Text = "  NO TARGET LOCKED"
+		selectedDisplay.TextColor3 = MUTED
+	end
 
-    updateSelectPartButton()
-    updateHighlight()
+	updateSelectPartButton()
+	updateHighlight()
 end
 
 refreshRoster = function()
-    for _, child in ipairs(roster:GetChildren()) do
-        if child:IsA("TextButton") then
-            child:Destroy()
-        end
-    end
+	for _, child in ipairs(roster:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
 
-    rosterButtons = {}
-    local currentOrder = 0
+	rosterButtons = {}
+	local currentOrder = 0
 
-    if isMM2Game then
-        local roles = {
-            {Name = "Murderer", Color = MURDER_RED},
-            {Name = "Sheriff", Color = SHERIFF_BLUE}
-        }
+	if isMM2Game then
+		local roles = {
+			{Name = "Murderer", Color = MURDER_RED},
+			{Name = "Sheriff", Color = SHERIFF_BLUE}
+		}
 
-        for _, roleData in ipairs(roles) do
-            local roleSearchString = ("role " .. roleData.Name):lower()
-            if searchQuery == "" or roleSearchString:find(searchQuery:lower()) or roleData.Name:lower():find(searchQuery:lower()) then
-                local isRoleSelected = (selectedRole == roleData.Name)
+		for _, roleData in ipairs(roles) do
+			local roleSearchString = ("role " .. roleData.Name):lower()
+			if searchQuery == "" or roleSearchString:find(searchQuery:lower()) or roleData.Name:lower():find(searchQuery:lower()) then
+				local isRoleSelected = (selectedRole == roleData.Name)
 
-                local roleBtn = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), roleData.Color)
-                roleBtn.LayoutOrder = currentOrder
-                currentOrder += 1
+				local roleBtn = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), roleData.Color)
+				roleBtn.LayoutOrder = currentOrder
+				currentOrder += 1
 
-                local roleOutline = roleBtn:FindFirstChildOfClass("UIStroke")
-                if roleOutline then
-                    roleOutline.Color = roleData.Color
-                    roleOutline.Transparency = isRoleSelected and 0 or 0.35
-                end
+				local roleOutline = roleBtn:FindFirstChildOfClass("UIStroke")
+				if roleOutline then
+					roleOutline.Color = roleData.Color
+					roleOutline.Transparency = isRoleSelected and 0 or 0.35
+				end
 
-                local iconBadge = make("Frame", {
-                    Size = UDim2.fromOffset(10, 10),
-                    Position = UDim2.fromOffset(8, 8),
-                    BackgroundColor3 = roleData.Color,
-                    BorderSizePixel = 0,
-                }, roleBtn)
-                round(iconBadge, 3)
+				local iconBadge = make("Frame", {
+					Size = UDim2.fromOffset(10, 10),
+					Position = UDim2.fromOffset(8, 8),
+					BackgroundColor3 = roleData.Color,
+					BorderSizePixel = 0,
+				}, roleBtn)
+				round(iconBadge, 3)
 
-                make("TextLabel", {
-                    BackgroundTransparency = 1,
-                    Size = UDim2.new(1, -28, 1, 0),
-                    Position = UDim2.fromOffset(24, 0),
-                    Font = Enum.Font.Code,
-                    TextSize = 11,
-                    TextColor3 = isRoleSelected and GREEN or roleData.Color,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextYAlignment = Enum.TextYAlignment.Center,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = "⚡ ROLE: " .. roleData.Name:upper(),
-                }, roleBtn)
+				make("TextLabel", {
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, -28, 1, 0),
+					Position = UDim2.fromOffset(24, 0),
+					Font = Enum.Font.Code,
+					TextSize = 11,
+					TextColor3 = isRoleSelected and GREEN or roleData.Color,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Center,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Text = "⚡ ROLE: " .. roleData.Name:upper(),
+				}, roleBtn)
 
-                local defaultBg = isRoleSelected and Color3.fromRGB(22, 40, 55) or PANEL_LIGHT
-                roleBtn.BackgroundColor3 = defaultBg
+				local defaultBg = isRoleSelected and Color3.fromRGB(22, 40, 55) or PANEL_LIGHT
+				roleBtn.BackgroundColor3 = defaultBg
 
-                roleBtn.MouseEnter:Connect(function() if roleBtn.Parent then roleBtn.BackgroundColor3 = Color3.fromRGB(30, 55, 75) end end)
-                roleBtn.MouseLeave:Connect(function() if roleBtn.Parent then roleBtn.BackgroundColor3 = defaultBg end end)
+				roleBtn.MouseEnter:Connect(function() if roleBtn.Parent then roleBtn.BackgroundColor3 = Color3.fromRGB(30, 55, 75) end end)
+				roleBtn.MouseLeave:Connect(function() if roleBtn.Parent then roleBtn.BackgroundColor3 = defaultBg end end)
 
-                roleBtn.Activated:Connect(function()
-                    selectedPart = nil
-                    selectedTeam = nil
-                    partSelectArmed = false
-                    nearestMode = true
-                    selectedRole = roleData.Name
-                    selectedPlayer = findNearestTarget()
-                    updateSelectedDisplay()
-                    refreshRoster()
+				roleBtn.Activated:Connect(function()
+					selectedPart = nil
+					selectedTeam = nil
+					partSelectArmed = false
+					nearestMode = true
+					selectedRole = roleData.Name
+					selectedPlayer = findNearestTarget()
+					updateSelectedDisplay()
+					refreshRoster()
 
-                    if selectedPlayer then
-                        statusText.Text = "ROLE TARGET: " .. roleData.Name:upper()
-                        statusText.TextColor3 = roleData.Color
-                    else
-                        statusText.Text = "NO " .. roleData.Name:upper() .. " FOUND YET"
-                        statusText.TextColor3 = GOLD
-                    end
-                end)
-            end
-        end
-    end
+					if selectedPlayer then
+						statusText.Text = "ROLE TARGET: " .. roleData.Name:upper()
+						statusText.TextColor3 = roleData.Color
+					else
+						statusText.Text = "NO " .. roleData.Name:upper() .. " FOUND YET"
+						statusText.TextColor3 = GOLD
+					end
+				end)
+			end
+		end
+	end
 
-    if searchQuery == "" or ("nearest"):find(searchQuery:lower()) then
-        local nearestButton = button(roster, "  ★ NEAREST TARGET", UDim2.new(1, -6, 0, 27), UDim2.new(), GOLD)
-        nearestButton.LayoutOrder = currentOrder
-        currentOrder += 1
-        nearestButton.TextXAlignment = Enum.TextXAlignment.Left
-        nearestButton.BackgroundColor3 = (nearestMode and not selectedTeam and not selectedRole) and Color3.fromRGB(80, 58, 12) or GOLD_DARK
+	if searchQuery == "" or ("nearest"):find(searchQuery:lower()) then
+		local nearestButton = button(roster, "  ★ NEAREST TARGET", UDim2.new(1, -6, 0, 27), UDim2.new(), GOLD)
+		nearestButton.LayoutOrder = currentOrder
+		currentOrder += 1
+		nearestButton.TextXAlignment = Enum.TextXAlignment.Left
+		nearestButton.BackgroundColor3 = (nearestMode and not selectedTeam and not selectedRole) and Color3.fromRGB(80, 58, 12) or GOLD_DARK
 
-        local nearestOutline = nearestButton:FindFirstChildOfClass("UIStroke")
-        if nearestOutline then
-            nearestOutline.Color = GOLD
-            nearestOutline.Transparency = 0
-        end
+		local nearestOutline = nearestButton:FindFirstChildOfClass("UIStroke")
+		if nearestOutline then
+			nearestOutline.Color = GOLD
+			nearestOutline.Transparency = 0
+		end
 
-        nearestButton.MouseEnter:Connect(function() if nearestButton.Parent then nearestButton.BackgroundColor3 = Color3.fromRGB(80, 58, 12) end end)
-        nearestButton.MouseLeave:Connect(function()
-            if nearestButton.Parent then
-                nearestButton.BackgroundColor3 = (nearestMode and not selectedTeam and not selectedRole) and Color3.fromRGB(80, 58, 12) or GOLD_DARK
-            end
-        end)
+		nearestButton.MouseEnter:Connect(function() if nearestButton.Parent then nearestButton.BackgroundColor3 = Color3.fromRGB(80, 58, 12) end end)
+		nearestButton.MouseLeave:Connect(function()
+			if nearestButton.Parent then
+				nearestButton.BackgroundColor3 = (nearestMode and not selectedTeam and not selectedRole) and Color3.fromRGB(80, 58, 12) or GOLD_DARK
+			end
+		end)
 
-        nearestButton.Activated:Connect(function()
-            selectedPart = nil
-            selectedTeam = nil
-            selectedRole = nil
-            partSelectArmed = false
-            nearestMode = true
-            selectedPlayer = findNearestTarget()
-            updateSelectedDisplay()
-            refreshRoster()
+		nearestButton.Activated:Connect(function()
+			selectedPart = nil
+			selectedTeam = nil
+			selectedRole = nil
+			partSelectArmed = false
+			nearestMode = true
+			selectedPlayer = findNearestTarget()
+			updateSelectedDisplay()
+			refreshRoster()
 
-            if selectedPlayer then
-                statusText.Text = "TARGET LOCKED: NEAREST"
-                statusText.TextColor3 = GOLD
-            else
-                statusText.Text = "NO VALID TARGETS FOUND"
-                statusText.TextColor3 = RED
-            end
-        end)
-    end
+			if selectedPlayer then
+				statusText.Text = "TARGET LOCKED: NEAREST"
+				statusText.TextColor3 = GOLD
+			else
+				statusText.Text = "NO VALID TARGETS FOUND"
+				statusText.TextColor3 = RED
+			end
+		end)
+	end
 
-    local playerList = Players:GetPlayers()
-    table.sort(playerList, function(a, b)
-        return a.DisplayName:lower() < b.DisplayName:lower()
-    end)
+	local playerList = Players:GetPlayers()
+	table.sort(playerList, function(a, b)
+		return a.DisplayName:lower() < b.DisplayName:lower()
+	end)
 
-    for _, targetPlayer in ipairs(playerList) do
-        if targetPlayer ~= LocalPlayer then
-            local displayName = targetPlayer.DisplayName
-            local userName = targetPlayer.Name
-            local fullTextString = (displayName .. " (@" .. userName .. ")"):lower()
+	for _, targetPlayer in ipairs(playerList) do
+		if targetPlayer ~= LocalPlayer then
+			local displayName = targetPlayer.DisplayName
+			local userName = targetPlayer.Name
+			local fullTextString = (displayName .. " (@" .. userName .. ")"):lower()
 
-            if searchQuery == "" or fullTextString:find(searchQuery:lower()) then
-                local isSelected = (targetPlayer == selectedPlayer and not nearestMode and not selectedPart and not selectedTeam and not selectedRole)
+			if searchQuery == "" or fullTextString:find(searchQuery:lower()) then
+				local isSelected = (targetPlayer == selectedPlayer and not nearestMode and not selectedPart and not selectedTeam and not selectedRole)
 
-                local entry = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), isSelected and GREEN or CYAN)
-                entry.LayoutOrder = currentOrder
-                currentOrder += 1
-                rosterButtons[targetPlayer] = entry
+				local entry = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), isSelected and GREEN or CYAN)
+				entry.LayoutOrder = currentOrder
+				currentOrder += 1
+				rosterButtons[targetPlayer] = entry
 
-                make("ImageLabel", {
-                    Size = UDim2.fromOffset(21, 21),
-                    Position = UDim2.fromOffset(4, 3),
-                    BackgroundColor3 = BG,
-                    BorderSizePixel = 0,
-                    Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(targetPlayer.UserId) .. "&w=48&h=48",
-                }, entry)
+				make("ImageLabel", {
+					Size = UDim2.fromOffset(21, 21),
+					Position = UDim2.fromOffset(4, 3),
+					BackgroundColor3 = BG,
+					BorderSizePixel = 0,
+					Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(targetPlayer.UserId) .. "&w=48&h=48",
+				}, entry)
 
-                make("TextLabel", {
-                    BackgroundTransparency = 1,
-                    Size = UDim2.new(1, -32, 1, 0),
-                    Position = UDim2.fromOffset(30, 0),
-                    Font = Enum.Font.Code,
-                    TextSize = 11,
-                    TextColor3 = isSelected and GREEN or WHITE,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextYAlignment = Enum.TextYAlignment.Center,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = displayName .. " (@" .. userName .. ")",
-                }, entry)
+				make("TextLabel", {
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, -32, 1, 0),
+					Position = UDim2.fromOffset(30, 0),
+					Font = Enum.Font.Code,
+					TextSize = 11,
+					TextColor3 = isSelected and GREEN or WHITE,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Center,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Text = displayName .. " (@" .. userName .. ")",
+				}, entry)
 
-                entry.Activated:Connect(function()
-                    selectedPart = nil
-                    selectedTeam = nil
-                    selectedRole = nil
-                    partSelectArmed = false
-                    nearestMode = false
-                    selectedPlayer = targetPlayer
-                    updateSelectedDisplay()
-                    refreshRoster()
-                end)
+				entry.Activated:Connect(function()
+					selectedPart = nil
+					selectedTeam = nil
+					selectedRole = nil
+					partSelectArmed = false
+					nearestMode = false
+					selectedPlayer = targetPlayer
+					updateSelectedDisplay()
+					refreshRoster()
+				end)
 
-                if isSelected then
-                    entry.BackgroundColor3 = Color3.fromRGB(15, 55, 50)
-                end
-            end
-        end
-    end
+				if isSelected then
+					entry.BackgroundColor3 = Color3.fromRGB(15, 55, 50)
+				end
+			end
+		end
+	end
 
-    if botsEnabled then
-        for _, descendant in ipairs(workspace:GetDescendants()) do
-            if descendant:IsA("Model") and descendant ~= LocalPlayer.Character then
-                if not Players:GetPlayerFromCharacter(descendant) then
-                    local root = descendant:FindFirstChild("HumanoidRootPart")
-                    local humanoid = descendant:FindFirstChildOfClass("Humanoid")
-                    if root and humanoid and humanoid.Health > 0 then
-                        local botName = descendant.Name
-                        if searchQuery == "" or botName:lower():find(searchQuery:lower()) then
-                            local isSelected = (descendant == selectedPlayer and not nearestMode and not selectedPart)
+	if botsEnabled then
+		for _, descendant in ipairs(workspace:GetDescendants()) do
+			if descendant:IsA("Model") and descendant ~= LocalPlayer.Character then
+				if not Players:GetPlayerFromCharacter(descendant) then
+					local root = descendant:FindFirstChild("HumanoidRootPart")
+					local humanoid = descendant:FindFirstChildOfClass("Humanoid")
+					if root and humanoid and humanoid.Health > 0 then
+						local botName = descendant.Name
+						if searchQuery == "" or botName:lower():find(searchQuery:lower()) then
+							local isSelected = (descendant == selectedPlayer and not nearestMode and not selectedPart)
 
-                            local botEntry = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), isSelected and GREEN or GOLD)
-                            botEntry.LayoutOrder = currentOrder
-                            currentOrder += 1
+							local botEntry = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), isSelected and GREEN or GOLD)
+							botEntry.LayoutOrder = currentOrder
+							currentOrder += 1
 
-                            make("TextLabel", {
-                                BackgroundTransparency = 1,
-                                Size = UDim2.new(1, -12, 1, 0),
-                                Position = UDim2.fromOffset(8, 0),
-                                Font = Enum.Font.Code,
-                                TextSize = 11,
-                                TextColor3 = isSelected and GREEN or GOLD,
-                                TextXAlignment = Enum.TextXAlignment.Left,
-                                TextYAlignment = Enum.TextYAlignment.Center,
-                                TextTruncate = Enum.TextTruncate.AtEnd,
-                                Text = "🤖 [BOT] " .. botName,
-                            }, botEntry)
+							make("TextLabel", {
+								BackgroundTransparency = 1,
+								Size = UDim2.new(1, -12, 1, 0),
+								Position = UDim2.fromOffset(8, 0),
+								Font = Enum.Font.Code,
+								TextSize = 11,
+								TextColor3 = isSelected and GREEN or GOLD,
+								TextXAlignment = Enum.TextXAlignment.Left,
+								TextYAlignment = Enum.TextYAlignment.Center,
+								TextTruncate = Enum.TextTruncate.AtEnd,
+								Text = "🤖 [BOT] " .. botName,
+							}, botEntry)
 
-                            botEntry.Activated:Connect(function()
-                                selectedPart = nil
-                                selectedTeam = nil
-                                selectedRole = nil
-                                partSelectArmed = false
-                                nearestMode = false
-                                selectedPlayer = descendant
-                                updateSelectedDisplay()
-                                refreshRoster()
-                            end)
+							botEntry.Activated:Connect(function()
+								selectedPart = nil
+								selectedTeam = nil
+								selectedRole = nil
+								partSelectArmed = false
+								nearestMode = false
+								selectedPlayer = descendant
+								updateSelectedDisplay()
+								refreshRoster()
+							end)
 
-                            if isSelected then
-                                botEntry.BackgroundColor3 = Color3.fromRGB(50, 45, 15)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
+							if isSelected then
+								botEntry.BackgroundColor3 = Color3.fromRGB(50, 45, 15)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
 
-    local gameTeams = Teams:GetTeams()
-    table.sort(gameTeams, function(a, b)
-        return a.Name:lower() < b.Name:lower()
-    end)
+	local gameTeams = Teams:GetTeams()
+	table.sort(gameTeams, function(a, b)
+		return a.Name:lower() < b.Name:lower()
+	end)
 
-    for _, team in ipairs(gameTeams) do
-        local teamSearchString = ("team " .. team.Name):lower()
-        if searchQuery == "" or teamSearchString:find(searchQuery:lower()) then
-            local isTeamSelected = (selectedTeam == team)
-            local teamColor = team.TeamColor.Color
+	for _, team in ipairs(gameTeams) do
+		local teamSearchString = ("team " .. team.Name):lower()
+		if searchQuery == "" or teamSearchString:find(searchQuery:lower()) then
+			local isTeamSelected = (selectedTeam == team)
+			local teamColor = team.TeamColor.Color
 
-            local teamBtn = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), teamColor)
-            teamBtn.LayoutOrder = currentOrder
-            currentOrder += 1
+			local teamBtn = button(roster, "", UDim2.new(1, -6, 0, 27), UDim2.new(), teamColor)
+			teamBtn.LayoutOrder = currentOrder
+			currentOrder += 1
 
-            local teamOutline = teamBtn:FindFirstChildOfClass("UIStroke")
-            if teamOutline then
-                teamOutline.Color = teamColor
-                teamOutline.Transparency = isTeamSelected and 0 or 0.35
-            end
+			local teamOutline = teamBtn:FindFirstChildOfClass("UIStroke")
+			if teamOutline then
+				teamOutline.Color = teamColor
+				teamOutline.Transparency = isTeamSelected and 0 or 0.35
+			end
 
-            local colorBadge = make("Frame", {
-                Size = UDim2.fromOffset(10, 10),
-                Position = UDim2.fromOffset(8, 8),
-                BackgroundColor3 = teamColor,
-                BorderSizePixel = 0,
-            }, teamBtn)
-            round(colorBadge, 3)
+			local colorBadge = make("Frame", {
+				Size = UDim2.fromOffset(10, 10),
+				Position = UDim2.fromOffset(8, 8),
+				BackgroundColor3 = teamColor,
+				BorderSizePixel = 0,
+			}, teamBtn)
+			round(colorBadge, 3)
 
-            make("TextLabel", {
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, -28, 1, 0),
-                Position = UDim2.fromOffset(24, 0),
-                Font = Enum.Font.Code,
-                TextSize = 11,
-                TextColor3 = isTeamSelected and GREEN or teamColor,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextYAlignment = Enum.TextYAlignment.Center,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = "⚑ TEAM: " .. team.Name:upper(),
-            }, teamBtn)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -28, 1, 0),
+				Position = UDim2.fromOffset(24, 0),
+				Font = Enum.Font.Code,
+				TextSize = 11,
+				TextColor3 = isTeamSelected and GREEN or teamColor,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = "⚑ TEAM: " .. team.Name:upper(),
+			}, teamBtn)
 
-            local defaultBg = isTeamSelected and Color3.fromRGB(18, 45, 55) or PANEL_LIGHT
-            teamBtn.BackgroundColor3 = defaultBg
+			local defaultBg = isTeamSelected and Color3.fromRGB(18, 45, 55) or PANEL_LIGHT
+			teamBtn.BackgroundColor3 = defaultBg
 
-            teamBtn.MouseEnter:Connect(function() if teamBtn.Parent then teamBtn.BackgroundColor3 = Color3.fromRGB(25, 55, 75) end end)
-            teamBtn.MouseLeave:Connect(function() if teamBtn.Parent then teamBtn.BackgroundColor3 = defaultBg end end)
+			teamBtn.MouseEnter:Connect(function() if teamBtn.Parent then teamBtn.BackgroundColor3 = Color3.fromRGB(25, 55, 75) end end)
+			teamBtn.MouseLeave:Connect(function() if teamBtn.Parent then teamBtn.BackgroundColor3 = defaultBg end end)
 
-            teamBtn.Activated:Connect(function()
-                selectedPart = nil
-                selectedRole = nil
-                partSelectArmed = false
-                nearestMode = true
-                selectedTeam = team
-                selectedPlayer = findNearestTarget()
-                updateSelectedDisplay()
-                refreshRoster()
+			teamBtn.Activated:Connect(function()
+				selectedPart = nil
+				selectedRole = nil
+				partSelectArmed = false
+				nearestMode = true
+				selectedTeam = team
+				selectedPlayer = findNearestTarget()
+				updateSelectedDisplay()
+				refreshRoster()
 
-                if selectedPlayer then
-                    statusText.Text = "TEAM LOCK: " .. team.Name:upper()
-                    statusText.TextColor3 = teamColor
-                else
-                    statusText.Text = "NO VISIBLE TARGETS ON " .. team.Name:upper()
-                    statusText.TextColor3 = GOLD
-                end
-            end)
-        end
-    end
+				if selectedPlayer then
+					statusText.Text = "TEAM LOCK: " .. team.Name:upper()
+					statusText.TextColor3 = teamColor
+				else
+					statusText.Text = "NO VISIBLE TARGETS ON " .. team.Name:upper()
+					statusText.TextColor3 = GOLD
+				end
+			end)
+		end
+	end
 
-    updateSelectedDisplay()
+	updateSelectedDisplay()
 end
 
 refreshButton.Activated:Connect(refreshRoster)
@@ -1033,94 +1069,107 @@ table.insert(globalConnections, Teams.ChildAdded:Connect(refreshRoster))
 table.insert(globalConnections, Teams.ChildRemoved:Connect(refreshRoster))
 
 searchInput:GetPropertyChangedSignal("Text"):Connect(function()
-    searchQuery = searchInput.Text
-    refreshRoster()
+	searchQuery = searchInput.Text
+	refreshRoster()
 end)
 
 selectPartButton.Activated:Connect(function()
-    partSelectArmed = not partSelectArmed
-    updateSelectPartButton()
+	partSelectArmed = not partSelectArmed
+	updateSelectPartButton()
 
-    if partSelectArmed then
-        statusText.Text = "WAITING FOR PART CLICK..."
-        statusText.TextColor3 = GOLD
-    else
-        statusText.Text = "SYSTEM SECURE // ONLINE"
-        statusText.TextColor3 = GREEN
-    end
+	if partSelectArmed then
+		statusText.Text = "WAITING FOR PART CLICK..."
+		statusText.TextColor3 = GOLD
+	else
+		statusText.Text = "SYSTEM SECURE // ONLINE"
+		statusText.TextColor3 = GREEN
+	end
 end)
 
 if grabToggleButton then
-    grabToggleButton.Activated:Connect(function()
-        grabToggleEnabled = not grabToggleEnabled
-        local btnStroke = grabToggleButton:FindFirstChildOfClass("UIStroke")
+	grabToggleButton.Activated:Connect(function()
+		grabToggleEnabled = not grabToggleEnabled
+		local btnStroke = grabToggleButton:FindFirstChildOfClass("UIStroke")
 
-        if grabToggleEnabled then
-            grabToggleButton.Text = "✋ GRAB TOGGLE: ON"
-            grabToggleButton.TextColor3 = GREEN
-            if btnStroke then btnStroke.Color = GREEN end
-        else
-            grabToggleButton.Text = "✋ GRAB TOGGLE: OFF"
-            grabToggleButton.TextColor3 = CYAN
-            if btnStroke then btnStroke.Color = CYAN end
-        end
-    end)
+		if grabToggleEnabled then
+			grabToggleButton.Text = "✋ GRAB TOGGLE: ON"
+			grabToggleButton.TextColor3 = GREEN
+			if btnStroke then btnStroke.Color = GREEN end
+		else
+			grabToggleButton.Text = "✋ GRAB TOGGLE: OFF"
+			grabToggleButton.TextColor3 = CYAN
+			if btnStroke then btnStroke.Color = CYAN end
+			if isCurrentlyGrabbed and wasCamLockBeforeGrab then
+				isCurrentlyGrabbed = false
+				wasCamLockBeforeGrab = false
+			end
+		end
+	end)
 end
 
 wallCheckButton.Activated:Connect(function()
-    wallCheckEnabled = not wallCheckEnabled
-    local btnStroke = wallCheckButton:FindFirstChildOfClass("UIStroke")
+	wallCheckEnabled = not wallCheckEnabled
+	local btnStroke = wallCheckButton:FindFirstChildOfClass("UIStroke")
 
-    if wallCheckEnabled then
-        wallCheckButton.Text = "🛡 WALLCHECK: ON"
-        wallCheckButton.TextColor3 = GREEN
-        if btnStroke then btnStroke.Color = GREEN end
-    else
-        wallCheckButton.Text = "🛡 WALLCHECK: OFF"
-        wallCheckButton.TextColor3 = CYAN
-        if btnStroke then btnStroke.Color = CYAN end
-    end
+	if wallCheckEnabled then
+		wallCheckButton.Text = "🛡 WALLCHECK: ON"
+		wallCheckButton.TextColor3 = GREEN
+		if btnStroke then btnStroke.Color = GREEN end
+	else
+		wallCheckButton.Text = "🛡 WALLCHECK: OFF"
+		wallCheckButton.TextColor3 = CYAN
+		if btnStroke then btnStroke.Color = CYAN end
+	end
 end)
 
 botsButton.Activated:Connect(function()
-    botsEnabled = not botsEnabled
-    local btnStroke = botsButton:FindFirstChildOfClass("UIStroke")
+	botsEnabled = not botsEnabled
+	local btnStroke = botsButton:FindFirstChildOfClass("UIStroke")
 
-    if botsEnabled then
-        botsButton.Text = "🤖 BOTS / ON"
-        botsButton.TextColor3 = GREEN
-        if btnStroke then btnStroke.Color = GREEN end
-        statusText.Text = "BOT DETECTION: ENABLED"
-        statusText.TextColor3 = GREEN
-    else
-        botsButton.Text = "🤖 BOTS / OFF"
-        botsButton.TextColor3 = CYAN
-        if btnStroke then btnStroke.Color = CYAN end
-        statusText.Text = "BOT DETECTION: DISABLED"
-        statusText.TextColor3 = CYAN
-    end
+	if botsEnabled then
+		botsButton.Text = "🤖 BOTS / ON"
+		botsButton.TextColor3 = GREEN
+		if btnStroke then btnStroke.Color = GREEN end
+		statusText.Text = "BOT DETECTION: ENABLED"
+		statusText.TextColor3 = GREEN
+	else
+		botsButton.Text = "🤖 BOTS / OFF"
+		botsButton.TextColor3 = CYAN
+		if btnStroke then btnStroke.Color = CYAN end
+		statusText.Text = "BOT DETECTION: DISABLED"
+		statusText.TextColor3 = CYAN
+	end
 
-    refreshRoster()
+	refreshRoster()
 end)
 
-local function setCamLock(enabled)
-    camLockEnabled = enabled
+local function setCamLock(enabled, fromGrabAuto)
+	camLockEnabled = enabled
 
-    local mainText = enabled and "◎  AIMBOT (CAM LOCK): ON" or "◎  AIMBOT (CAM LOCK): OFF"
-    local floatText = enabled and "◎ AIMBOT: ON" or "◎ AIMBOT: OFF"
-    local color = enabled and GREEN or CYAN
+	local mainText = enabled and "◎  AIMBOT (CAM LOCK): ON" or "◎  AIMBOT (CAM LOCK): OFF"
+	local floatText = enabled and "◎ AIMBOT: ON" or "◎ AIMBOT: OFF"
+	local color = enabled and GREEN or CYAN
 
-    camButton.Text = mainText
-    floatingCam.Text = floatText
-    camButton.TextColor3 = color
-    floatingCam.TextColor3 = color
+	camButton.Text = mainText
+	floatingCam.Text = floatText
+	camButton.TextColor3 = color
+	floatingCam.TextColor3 = color
 
-    statusText.Text = enabled and "AIMBOT ACTIVE // LOCKED" or "SYSTEM SECURE // ONLINE"
-    statusText.TextColor3 = GREEN
+	if enabled then
+		statusText.Text = "AIMBOT ACTIVE // LOCKED"
+		statusText.TextColor3 = GREEN
+	elseif fromGrabAuto then
+		statusText.Text = "AIMBOT PAUSED // GRABBING"
+		statusText.TextColor3 = GOLD
+	else
+		statusText.Text = "SYSTEM SECURE // ONLINE"
+		statusText.TextColor3 = GREEN
+	end
 end
 
 local function toggleCamLock()
-    setCamLock(not camLockEnabled)
+	wasCamLockBeforeGrab = false
+	setCamLock(not camLockEnabled, false)
 end
 
 camButton.Activated:Connect(toggleCamLock)
@@ -1128,147 +1177,131 @@ floatingCam.Activated:Connect(toggleCamLock)
 
 --// KEYBIND INPUT & CONTROLLER SUPPORT (SUPPORTS PS4 X BUTTON)
 keybindInput.Focused:Connect(function()
-    listeningForKey = true
-    keybindInput.Text = "[ PRESS ANY ]"
-    keybindInput.TextColor3 = GOLD
+	listeningForKey = true
+	keybindInput.Text = "[ PRESS ANY ]"
+	keybindInput.TextColor3 = GOLD
 end)
 
 keybindInput.FocusLost:Connect(function()
-    listeningForKey = false
-    if not aimbotKeybind then
-        keybindInput.Text = "[ KEYBIND ]"
-        keybindInput.TextColor3 = MUTED
-    end
+	listeningForKey = false
+	if not aimbotKeybind then
+		keybindInput.Text = "[ KEYBIND ]"
+		keybindInput.TextColor3 = MUTED
+	end
 end)
 
 table.insert(globalConnections, UserInputService.InputBegan:Connect(function(input, processed)
-    if destroyed then return end
+	if destroyed then return end
 
-    if listeningForKey then
-        if input.KeyCode ~= Enum.KeyCode.Unknown then
-            aimbotKeybind = input.KeyCode
-            keybindInput.Text = tostring(input.KeyCode.Name):upper()
-            keybindInput:ReleaseFocus()
-            listeningForKey = false
-            keybindInput.TextColor3 = GREEN
-            playClickSound()
-            return
-        elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.MouseButton3 or input.UserInputType == Enum.UserInputType.Gamepad1 then
-            aimbotKeybind = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
-            keybindInput.Text = tostring(input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode.Name or input.UserInputType.Name):upper()
-            keybindInput:ReleaseFocus()
-            listeningForKey = false
-            keybindInput.TextColor3 = GREEN
-            playClickSound()
-            return
-        end
-    end
+	if listeningForKey then
+		if input.KeyCode ~= Enum.KeyCode.Unknown then
+			aimbotKeybind = input.KeyCode
+			keybindInput.Text = tostring(input.KeyCode.Name):upper()
+			keybindInput:ReleaseFocus()
+			listeningForKey = false
+			keybindInput.TextColor3 = GREEN
+			playClickSound()
+			return
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.MouseButton3 or input.UserInputType == Enum.UserInputType.Gamepad1 then
+			aimbotKeybind = input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode or input.UserInputType
+			keybindInput.Text = tostring(input.KeyCode ~= Enum.KeyCode.Unknown and input.KeyCode.Name or input.UserInputType.Name):upper()
+			keybindInput:ReleaseFocus()
+			listeningForKey = false
+			keybindInput.TextColor3 = GREEN
+			playClickSound()
+			return
+		end
+	end
 
-    if not processed and not listeningForKey and aimbotKeybind then
-        if input.KeyCode == aimbotKeybind or input.UserInputType == aimbotKeybind then
-            toggleCamLock()
-        end
-    end
+	if not processed and not listeningForKey and aimbotKeybind then
+		if input.KeyCode == aimbotKeybind or input.UserInputType == aimbotKeybind then
+			toggleCamLock()
+		end
+	end
 
-    if partSelectArmed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-        local clickedTarget = Mouse.Target
-        if clickedTarget and clickedTarget:IsA("BasePart") then
-            selectedPart = clickedTarget
-            selectedPlayer = nil
-            selectedTeam = nil
-            selectedRole = nil
-            nearestMode = false
-            partSelectArmed = false
+	if partSelectArmed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+		local clickedTarget = Mouse.Target
+		if clickedTarget and clickedTarget:IsA("BasePart") then
+			selectedPart = clickedTarget
+			selectedPlayer = nil
+			selectedTeam = nil
+			selectedRole = nil
+			nearestMode = false
+			partSelectArmed = false
 
-            updateSelectedDisplay()
-            refreshRoster()
+			updateSelectedDisplay()
+			refreshRoster()
 
-            statusText.Text = "PART LOCKED: " .. clickedTarget.Name
-            statusText.TextColor3 = GREEN
-        end
-    end
+			statusText.Text = "PART LOCKED: " .. clickedTarget.Name
+			statusText.TextColor3 = GREEN
+		end
+	end
 end))
 
 refreshRoster()
 
 --// MAIN RENDER LOOP
 RunService:BindToRenderStep(
-    "NeonCyberControlCenterUpdate",
-    Enum.RenderPriority.Camera.Value + 1,
-    function()
-        if destroyed then return end
+	"NeonCyberControlCenterUpdate",
+	Enum.RenderPriority.Camera.Value + 1,
+	function()
+		if destroyed then return end
 
-        if selectedPlayer and typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Model") then
-            if not selectedPlayer.Parent or not selectedPlayer:FindFirstChild("HumanoidRootPart") then
-                if nearestMode then
-                    selectedPlayer = findNearestTarget()
-                else
-                    selectedPlayer = nil
-                end
-                updateSelectedDisplay()
-            end
-        end
+		if selectedPlayer and typeof(selectedPlayer) == "Instance" and selectedPlayer:IsA("Model") then
+			if not selectedPlayer.Parent or not selectedPlayer:FindFirstChild("HumanoidRootPart") then
+				if nearestMode then
+					selectedPlayer = findNearestTarget()
+				else
+					selectedPlayer = nil
+				end
+				updateSelectedDisplay()
+			end
+		end
 
-        if isFTAPGame and grabToggleEnabled then
-            local holdingSomething = false
-            
-            local grabFolder = workspace:FindFirstChild("GrabParts")
-            if grabFolder and #grabFolder:GetChildren() > 0 then
-                holdingSomething = true
-            end
+		if isFTAPGame and grabToggleEnabled then
+			local holdingSomething = isHoldingFTAPObject()
 
-            local char = LocalPlayer.Character
-            if char and not holdingSomething then
-                for _, child in ipairs(char:GetChildren()) do
-                    if child:IsA("Weld") or child:IsA("WeldConstraint") then
-                        if child.Part1 and not child.Part1:IsDescendantOf(char) then
-                            holdingSomething = true
-                            break
-                        end
-                    end
-                end
-            end
+			if holdingSomething and not isCurrentlyGrabbed then
+				isCurrentlyGrabbed = true
+				wasCamLockBeforeGrab = camLockEnabled
+				if camLockEnabled then
+					setCamLock(false, true)
+				end
+			elseif not holdingSomething and isCurrentlyGrabbed then
+				isCurrentlyGrabbed = false
+				if wasCamLockBeforeGrab then
+					wasCamLockBeforeGrab = false
+					setCamLock(true, false)
+				end
+			end
+		end
 
-            if holdingSomething and not isCurrentlyGrabbed then
-                isCurrentlyGrabbed = true
-                wasCamLockBeforeGrab = camLockEnabled
-                if camLockEnabled then
-                    setCamLock(false)
-                end
-            elseif not holdingSomething and isCurrentlyGrabbed then
-                isCurrentlyGrabbed = false
-                if wasCamLockBeforeGrab then
-                    setCamLock(true)
-                end
-            end
-        end
+		if nearestMode and not selectedPart then
+			local nearest = findNearestTarget()
+			if nearest ~= selectedPlayer then
+				selectedPlayer = nearest
+				updateSelectedDisplay()
+			end
+		end
 
-        if nearestMode and not selectedPart then
-            local nearest = findNearestTarget()
-            if nearest ~= selectedPlayer then
-                selectedPlayer = nearest
-                updateSelectedDisplay()
-            end
-        end
+		updateHighlight()
 
-        updateHighlight()
-
-        local targetPart = getTargetPart(selectedPlayer)
-        if camLockEnabled and targetPart then
-            if not wallCheckEnabled or isVisible(targetPart) then
-                local camera = getCamera()
-                if camera then
-                    camera.CFrame = CFrame.lookAt(camera.CFrame.Position, targetPart.Position)
-                end
-            end
-        end
-    end
+		local targetPart = getTargetPart(selectedPlayer)
+		if camLockEnabled and targetPart then
+			if not wallCheckEnabled or isVisible(targetPart) then
+				local camera = getCamera()
+				if camera then
+					camera.CFrame = CFrame.lookAt(camera.CFrame.Position, targetPart.Position)
+				end
+			end
+		end
+	end
 )
 
 local function toggleMinimize()
-    minimized = not minimized
-    main.Visible = not minimized
-    openGuiButton.Text = minimized and "SHOW GUI" or "HIDE GUI"
+	minimized = not minimized
+	main.Visible = not minimized
+	openGuiButton.Text = minimized and "SHOW GUI" or "HIDE GUI"
 end
 
 minimizeButton.Activated:Connect(toggleMinimize)
@@ -1276,52 +1309,52 @@ closeButton.Activated:Connect(toggleMinimize)
 openGuiButton.Activated:Connect(toggleMinimize)
 
 table.insert(globalConnections, UserInputService.InputBegan:Connect(function(input, processed)
-    if processed or destroyed then return end
-    if input.KeyCode == Enum.KeyCode.N then
-        toggleMinimize()
-    end
+	if processed or destroyed then return end
+	if input.KeyCode == Enum.KeyCode.N then
+		toggleMinimize()
+	end
 end))
 
 task.spawn(function()
-    local hue = 0
-    while gui.Parent and not destroyed do
-        hue = (hue + 0.003) % 1
-        local animatedColor = Color3.fromHSV(hue, 0.85, 1)
+	local hue = 0
+	while gui.Parent and not destroyed do
+		hue = (hue + 0.003) % 1
+		local animatedColor = Color3.fromHSV(hue, 0.85, 1)
 
-        local strokeMain = main:FindFirstChildOfClass("UIStroke")
-        if strokeMain then strokeMain.Color = animatedColor end
+		local strokeMain = main:FindFirstChildOfClass("UIStroke")
+		if strokeMain then strokeMain.Color = animatedColor end
 
-        local outlineFloat = floating:FindFirstChildOfClass("UIStroke")
-        if outlineFloat then outlineFloat.Color = animatedColor end
+		local outlineFloat = floating:FindFirstChildOfClass("UIStroke")
+		if outlineFloat then outlineFloat.Color = animatedColor end
 
-        if headerGlowLine and headerGlowLine.Parent then
-            headerGlowLine.BackgroundColor3 = animatedColor
-        end
+		if headerGlowLine and headerGlowLine.Parent then
+			headerGlowLine.BackgroundColor3 = animatedColor
+		end
 
-        task.wait(0.03)
-    end
+		task.wait(0.03)
+	end
 end)
 
 destroyButton.Activated:Connect(function()
-    destroyed = true
-    camLockEnabled = false
+	destroyed = true
+	camLockEnabled = false
 
-    pcall(function()
-        RunService:UnbindFromRenderStep("NeonCyberControlCenterUpdate")
-    end)
+	pcall(function()
+		RunService:UnbindFromRenderStep("NeonCyberControlCenterUpdate")
+	end)
 
-    clearHighlight()
+	clearHighlight()
 
-    for _, connection in ipairs(characterConnections) do
-        connection:Disconnect()
-    end
+	for _, connection in ipairs(characterConnections) do
+		connection:Disconnect()
+	end
 
-    for _, connection in ipairs(globalConnections) do
-        connection:Disconnect()
-    end
+	for _, connection in ipairs(globalConnections) do
+		connection:Disconnect()
+	end
 
-    clickSound:Destroy()
-    gui:Destroy()
+	clickSound:Destroy()
+	gui:Destroy()
 end)
 
 print("[NEON CYBER CONTROL CENTER] Elite Edition (FTAP & Controller Support Added) Initialized.")
