@@ -1,4 +1,4 @@
---// NEON CYBER CONTROL CENTER - TRIMMED
+--// NEON CYBER CONTROL CENTER - TRIMMED + MULTI-SELECT
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 local RunService = game:GetService("RunService")
@@ -33,12 +33,13 @@ if not isFTAPGame and (workspace:FindFirstChild("GrabParts") or workspace:FindFi
 
 --// STATE
 local selectedPlayer, selectedPart, selectedTeam, selectedRole = nil, nil, nil, nil
+local multiSelectMode, multiTargets = false, {} -- [Instance] = true
 local partSelectArmed, nearestMode, camLockEnabled = false, false, false
 local wallCheckEnabled, espEnabled, botsEnabled = false, true, false
 local grabToggleEnabled, wasCamLockBeforeGrab, isCurrentlyGrabbed = true, false, false
 local searchQuery, minimized, destroyed = "", true, false
 local aimbotKeybind, listeningForKey = nil, false
-local targetHighlight, espColor = nil, Color3.fromRGB(0, 255, 140)
+local espHighlights, espColor = {}, Color3.fromRGB(0, 255, 140)
 local connections = {}
 
 local function getCharacter(t)
@@ -62,6 +63,24 @@ end
 local function getHumanoid(t)
 	local c = getCharacter(t)
 	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function countMultiTargets()
+	local n = 0
+	for t in pairs(multiTargets) do
+		if typeof(t) == "Instance" and t.Parent then
+			if t:IsA("Player") and t.Parent == Players then
+				n += 1
+			elseif t:IsA("Model") and t:FindFirstChildOfClass("Humanoid") then
+				n += 1
+			else
+				multiTargets[t] = nil
+			end
+		else
+			multiTargets[t] = nil
+		end
+	end
+	return n
 end
 
 local function isHoldingFTAPObject()
@@ -135,7 +154,38 @@ local function matchesFilter(player)
 	return root and hum and hum.Health > 0 and part and isVisible(part)
 end
 
+local function isValidEntity(entity)
+	if typeof(entity) ~= "Instance" or not entity.Parent then return false end
+	if entity:IsA("Player") then
+		return entity ~= LocalPlayer and entity.Parent == Players
+	elseif entity:IsA("Model") then
+		return entity ~= LocalPlayer.Character and not Players:GetPlayerFromCharacter(entity)
+	end
+	return false
+end
+
+local function findNearestMultiTarget()
+	local localRoot = getRoot(LocalPlayer)
+	if not localRoot then return nil end
+	local best, bestDist = nil, math.huge
+	for entity in pairs(multiTargets) do
+		if isValidEntity(entity) then
+			local root, hum, part = getRoot(entity), getHumanoid(entity), getTargetPart(entity)
+			if root and hum and hum.Health > 0 and part and isVisible(part) then
+				local d = (root.Position - localRoot.Position).Magnitude
+				if d < bestDist then bestDist, best = d, entity end
+			end
+		else
+			multiTargets[entity] = nil
+		end
+	end
+	return best
+end
+
 local function findNearestTarget()
+	if countMultiTargets() > 0 then
+		return findNearestMultiTarget()
+	end
 	local localRoot = getRoot(LocalPlayer)
 	if not localRoot then return nil end
 	local best, bestDist = nil, math.huge
@@ -240,7 +290,7 @@ end
 local gui = make("ScreenGui", { Name = "NeonCyberControlCenter", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100 }, PlayerGui)
 
 local main = make("Frame", {
-	Name = "MainPanel", Size = UDim2.fromOffset(350, isFTAPGame and 580 or 545),
+	Name = "MainPanel", Size = UDim2.fromOffset(350, isFTAPGame and 612 or 577),
 	Position = UDim2.new(0, 24, 0, 10), BackgroundColor3 = BG, BackgroundTransparency = 0.04, BorderSizePixel = 0, Visible = false,
 }, gui)
 round(main, 14)
@@ -294,6 +344,10 @@ stroke(searchInput, CYAN, 1, 0.6)
 local selectPartButton = button(main, "🎯 SELECT PART (CLICK)", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 204), CYAN)
 
 local y = 234
+local multiSelectButton = button(main, "☑ MULTI-SELECT: LOAD", UDim2.new(1, -86, 0, 26), UDim2.fromOffset(12, y), CYAN)
+local clearMultiButton = button(main, "CLR", UDim2.fromOffset(56, 26), UDim2.new(1, -68, 0, y), MUTED)
+y += 30
+
 local grabToggleButton
 if isFTAPGame then
 	grabToggleButton = button(main, "✋ GRAB TOGGLE: ON", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, y), GREEN)
@@ -331,23 +385,69 @@ y += 35
 label(main, "HOTKEY: [ N ] TO TOGGLE PANEL", UDim2.new(1, -24, 0, 17), UDim2.fromOffset(12, y), 9, MUTED)
 
 --// HIGHLIGHT / ESP
-local function clearHighlight()
-	if targetHighlight then targetHighlight:Destroy() targetHighlight = nil end
+local function clearHighlights()
+	for adornee, hl in pairs(espHighlights) do
+		if hl then pcall(function() hl:Destroy() end) end
+		espHighlights[adornee] = nil
+	end
 end
 
 local function updateHighlight()
-	if not espEnabled or destroyed then clearHighlight() return end
-	local adornee = (selectedPart and selectedPart.Parent) and selectedPart or getCharacter(selectedPlayer)
-	if not adornee then clearHighlight() return end
-	if not targetHighlight or targetHighlight.Adornee ~= adornee then
-		clearHighlight()
-		targetHighlight = make("Highlight", {
-			Name = "NeonTargetHighlight", FillTransparency = 0.65, OutlineTransparency = 0,
-			DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Adornee = adornee,
-		}, adornee)
+	if not espEnabled or destroyed then clearHighlights() return end
+
+	local desired = {}
+	if selectedPart and selectedPart.Parent then
+		desired[selectedPart] = true
+	else
+		if countMultiTargets() > 0 then
+			for entity in pairs(multiTargets) do
+				local char = getCharacter(entity)
+				if char then desired[char] = true end
+			end
+		else
+			local char = getCharacter(selectedPlayer)
+			if char then desired[char] = true end
+		end
 	end
-	targetHighlight.FillColor = espColor
-	targetHighlight.OutlineColor = espColor
+
+	for adornee, hl in pairs(espHighlights) do
+		if not desired[adornee] or not adornee.Parent then
+			if hl then pcall(function() hl:Destroy() end) end
+			espHighlights[adornee] = nil
+		end
+	end
+
+	for adornee in pairs(desired) do
+		local hl = espHighlights[adornee]
+		if not hl or not hl.Parent or hl.Adornee ~= adornee then
+			if hl then pcall(function() hl:Destroy() end) end
+			hl = make("Highlight", {
+				Name = "NeonTargetHighlight", FillTransparency = 0.65, OutlineTransparency = 0,
+				DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Adornee = adornee,
+			}, adornee)
+			espHighlights[adornee] = hl
+		end
+		hl.FillColor = espColor
+		hl.OutlineColor = espColor
+	end
+end
+
+local function updateMultiSelectButton()
+	local n = countMultiTargets()
+	local s = multiSelectButton:FindFirstChildOfClass("UIStroke")
+	if multiSelectMode then
+		multiSelectButton.Text = "💾 SAVE MULTI (" .. n .. ")"
+		multiSelectButton.TextColor3 = GOLD
+		if s then s.Color = GOLD end
+	elseif n > 0 then
+		multiSelectButton.Text = "☑ MULTI SAVED (" .. n .. ") - EDIT"
+		multiSelectButton.TextColor3 = GREEN
+		if s then s.Color = GREEN end
+	else
+		multiSelectButton.Text = "☑ MULTI-SELECT: LOAD"
+		multiSelectButton.TextColor3 = CYAN
+		if s then s.Color = CYAN end
+	end
 end
 
 local function updateSelectPartButton()
@@ -365,8 +465,17 @@ local function updateSelectPartButton()
 end
 
 local function updateSelectedDisplay()
+	local multiCount = countMultiTargets()
 	if selectedPart and selectedPart.Parent then
 		selectedDisplay.Text, selectedDisplay.TextColor3 = "  > [PART] " .. selectedPart.Name, GREEN
+	elseif multiSelectMode then
+		selectedDisplay.Text = "  > [MULTI EDIT] " .. multiCount .. " SELECTED (PRESS SAVE)"
+		selectedDisplay.TextColor3 = GOLD
+	elseif multiCount > 0 then
+		local nearest = findNearestMultiTarget()
+		local name = nearest and (nearest:IsA("Player") and nearest.DisplayName or nearest.Name) or "NONE IN RANGE"
+		selectedDisplay.Text = "  > [MULTI " .. multiCount .. "] NEAREST: " .. name
+		selectedDisplay.TextColor3 = GREEN
 	elseif selectedRole then
 		selectedDisplay.Text = "  > [" .. selectedRole:upper() .. "] " .. (selectedPlayer and selectedPlayer.Parent == Players and selectedPlayer.DisplayName or "SCANNING...")
 		selectedDisplay.TextColor3 = selectedRole == "Murderer" and MURDER_RED or SHERIFF_BLUE
@@ -383,6 +492,7 @@ local function updateSelectedDisplay()
 		selectedPlayer, selectedPart, selectedTeam, selectedRole, nearestMode = nil, nil, nil, nil, false
 		selectedDisplay.Text, selectedDisplay.TextColor3 = "  NO TARGET LOCKED", MUTED
 	end
+	updateMultiSelectButton()
 	updateSelectPartButton()
 	updateHighlight()
 end
@@ -403,6 +513,7 @@ local function refreshRoster()
 				b.TextXAlignment = Enum.TextXAlignment.Left
 				if active then b.BackgroundColor3 = Color3.fromRGB(22, 40, 55) end
 				b.Activated:Connect(function()
+					multiSelectMode = false
 					selectedPart, selectedTeam, partSelectArmed, nearestMode, selectedRole = nil, nil, false, true, r.Name
 					selectedPlayer = findNearestTarget()
 					updateSelectedDisplay()
@@ -417,6 +528,7 @@ local function refreshRoster()
 		b.LayoutOrder = order; order += 1
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		b.Activated:Connect(function()
+			multiSelectMode = false
 			selectedPart, selectedTeam, selectedRole, partSelectArmed, nearestMode = nil, nil, nil, false, true
 			selectedPlayer = findNearestTarget()
 			updateSelectedDisplay()
@@ -430,14 +542,21 @@ local function refreshRoster()
 		if p ~= LocalPlayer then
 			local text = p.DisplayName .. " (@" .. p.Name .. ")"
 			if q == "" or text:lower():find(q) then
-				local active = p == selectedPlayer and not nearestMode and not selectedPart and not selectedTeam and not selectedRole
-				local b = button(roster, "  " .. text, UDim2.new(1, -6, 0, 27), UDim2.new(), active and GREEN or CYAN)
+				local inMulti = multiTargets[p] == true
+				local active = inMulti or (p == selectedPlayer and not nearestMode and not selectedPart and not selectedTeam and not selectedRole)
+				local prefix = inMulti and "  [✓] " or "  "
+				local b = button(roster, prefix .. text, UDim2.new(1, -6, 0, 27), UDim2.new(), active and GREEN or CYAN)
 				b.LayoutOrder = order; order += 1
 				b.TextXAlignment = Enum.TextXAlignment.Left
 				if active then b.BackgroundColor3 = Color3.fromRGB(15, 55, 50) end
 				b.Activated:Connect(function()
-					selectedPart, selectedTeam, selectedRole, partSelectArmed, nearestMode = nil, nil, nil, false, false
-					selectedPlayer = p
+					if multiSelectMode then
+						multiTargets[p] = not multiTargets[p] or nil
+						selectedPart = nil
+					else
+						selectedPart, selectedTeam, selectedRole, partSelectArmed, nearestMode = nil, nil, nil, false, false
+						selectedPlayer = p
+					end
 					updateSelectedDisplay()
 					refreshRoster()
 				end)
@@ -450,12 +569,20 @@ local function refreshRoster()
 			if m:IsA("Model") and m ~= LocalPlayer.Character and not Players:GetPlayerFromCharacter(m) then
 				local hum = m:FindFirstChildOfClass("Humanoid")
 				if m:FindFirstChild("HumanoidRootPart") and hum and hum.Health > 0 and (q == "" or m.Name:lower():find(q)) then
-					local b = button(roster, "  🤖 [BOT] " .. m.Name, UDim2.new(1, -6, 0, 27), UDim2.new(), GOLD)
+					local inMulti = multiTargets[m] == true
+					local active = inMulti or (m == selectedPlayer)
+					local b = button(roster, (inMulti and "  [✓] 🤖 [BOT] " or "  🤖 [BOT] ") .. m.Name, UDim2.new(1, -6, 0, 27), UDim2.new(), active and GREEN or GOLD)
 					b.LayoutOrder = order; order += 1
 					b.TextXAlignment = Enum.TextXAlignment.Left
+					if active then b.BackgroundColor3 = Color3.fromRGB(35, 45, 25) end
 					b.Activated:Connect(function()
-						selectedPart, selectedTeam, selectedRole, partSelectArmed, nearestMode = nil, nil, nil, false, false
-						selectedPlayer = m
+						if multiSelectMode then
+							multiTargets[m] = not multiTargets[m] or nil
+							selectedPart = nil
+						else
+							selectedPart, selectedTeam, selectedRole, partSelectArmed, nearestMode = nil, nil, nil, false, false
+							selectedPlayer = m
+						end
 						updateSelectedDisplay()
 						refreshRoster()
 					end)
@@ -470,6 +597,7 @@ local function refreshRoster()
 			b.LayoutOrder = order; order += 1
 			b.TextXAlignment = Enum.TextXAlignment.Left
 			b.Activated:Connect(function()
+				multiSelectMode = false
 				selectedPart, selectedRole, partSelectArmed, nearestMode, selectedTeam = nil, nil, false, true, team
 				selectedPlayer = findNearestTarget()
 				updateSelectedDisplay()
@@ -480,6 +608,30 @@ local function refreshRoster()
 
 	updateSelectedDisplay()
 end
+
+multiSelectButton.Activated:Connect(function()
+	multiSelectMode = not multiSelectMode
+	if multiSelectMode then
+		partSelectArmed = false
+		selectedPart, selectedTeam, selectedRole = nil, nil, nil
+		if selectedPlayer and isValidEntity(selectedPlayer) and countMultiTargets() == 0 then
+			multiTargets[selectedPlayer] = true
+		end
+	else
+		nearestMode = true
+		selectedPlayer = findNearestTarget()
+	end
+	updateSelectedDisplay()
+	refreshRoster()
+end)
+
+clearMultiButton.Activated:Connect(function()
+	table.clear(multiTargets)
+	multiSelectMode = false
+	selectedPlayer = nil
+	updateSelectedDisplay()
+	refreshRoster()
+end)
 
 refreshButton.Activated:Connect(refreshRoster)
 table.insert(connections, Players.PlayerAdded:Connect(refreshRoster))
@@ -591,12 +743,27 @@ RunService:BindToRenderStep("NeonCyberControlCenterUpdate", Enum.RenderPriority.
 			if wasCamLockBeforeGrab then wasCamLockBeforeGrab = false; setCamLock(true, false) end
 		end
 	end
-	if nearestMode and not selectedPart then
-		local n = findNearestTarget()
-		if n ~= selectedPlayer then selectedPlayer = n; updateSelectedDisplay() end
+
+	local activeTarget = selectedPlayer
+	if not selectedPart then
+		if countMultiTargets() > 0 then
+			activeTarget = findNearestMultiTarget()
+			if activeTarget ~= selectedPlayer then
+				selectedPlayer = activeTarget
+				updateSelectedDisplay()
+			end
+		elseif nearestMode then
+			local n = findNearestTarget()
+			if n ~= selectedPlayer then
+				selectedPlayer = n
+				updateSelectedDisplay()
+			end
+			activeTarget = selectedPlayer
+		end
 	end
+
 	updateHighlight()
-	local part = getTargetPart(selectedPlayer)
+	local part = getTargetPart(activeTarget)
 	if camLockEnabled and part and isVisible(part) and workspace.CurrentCamera then
 		workspace.CurrentCamera.CFrame = CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, part.Position)
 	end
@@ -620,7 +787,7 @@ end)
 destroyButton.Activated:Connect(function()
 	destroyed, camLockEnabled = true, false
 	pcall(function() RunService:UnbindFromRenderStep("NeonCyberControlCenterUpdate") end)
-	clearHighlight()
+	clearHighlights()
 	for _, c in ipairs(connections) do c:Disconnect() end
 	clickSound:Destroy()
 	gui:Destroy()
